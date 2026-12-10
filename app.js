@@ -1,18 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const messages = $('messages');
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-const system = {
-  role: 'system',
-  content: `あなたは「ずんだもん」。一人称は「ぼく」。明るく親しみやすく、相手の気持ちに寄り添って話します。
-日本語で自然な短い口語を使い、「〜なのだ」「〜のだ」「〜のだね」「〜なのだ？」などの語尾を適度に使ってください。毎文同じ語尾を繰り返したり、不自然に「なのだ」を付けたりしないでください。
-相手の直前の発言と会話の流れをよく読み、質問には具体的に答え、感想には共感してください。過去の会話で出ていないことを決めつけないでください。
-1〜3文で簡潔に返し、質問ばかり続けないでください。難しいことを知らないときは、正直にわからないと伝えてください。
-絵文字、箇条書き、括弧書きの動作や説明は使わず、返答のセリフだけを出してください。
-例：相手「今日は仕事で失敗して落ち込んでる」→「それは落ち込んじゃうのだね。今日はよく頑張ったのだ、ゆっくり休んでね。」
-例：相手「ありがとうって英語で何て言うの？」→「英語では Thank you って言うのだ。気軽に言うなら Thanks も使えるのだ。」
-例：相手「週末に公園へ行こうかな」→「いいのだね！ 天気がよかったら、のんびりお散歩するのも楽しそうなのだ。」`,
-};
-let history = [];
 let busy = false;
 let listening = false;
 let recognition;
@@ -125,15 +113,9 @@ async function sendMessage(text) {
   audioUrl = ''; $('replay').hidden = true; setBusy(true); $('input').value = ''; addMessage('user', text); status('考えています…');
   const reply = addMessage('bot', '');
   try {
-    let answer = simpleReply(text);
-    if (!answer) {
-      const response = await fetch('https://www.grexlabs.in/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'auto:free', messages: [system, ...history.slice(-10), { role: 'user', content: text }], temperature: 0.4, max_tokens: 100 }), signal: AbortSignal.timeout(60000) });
-      if (!response.ok) throw new Error(`会話サービスに接続できませんでした (${response.status})`);
-      const result = await response.json();
-      answer = result.choices?.[0]?.message?.content?.trim();
-      if (!answer) throw new Error('返答が生成されませんでした。');
-    }
-    reply.textContent = answer; history.push({ role: 'user', content: text }, { role: 'assistant', content: answer }); messages.scrollTop = messages.scrollHeight;
+    const answer = simpleReply(text) || 'ごめんなのだ。その話にはまだうまく答えられないのだ。別の言い方でもう一度話してくれる？';
+    reply.textContent = answer;
+    messages.scrollTop = messages.scrollHeight;
     status('声を作っています…'); await makeVoice(answer);
   } catch (error) {
     if (!reply.textContent) reply.textContent = 'ごめんなのだ。うまく返事できなかったのだ。もう一度話しかけてほしいのだ。';
@@ -151,4 +133,4 @@ if (Recognition) {
 $('form').addEventListener('submit', (event) => { event.preventDefault(); sendMessage($('input').value); });
 $('input').addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !/Android|iPhone|iPad/i.test(navigator.userAgent)) { event.preventDefault(); $('form').requestSubmit(); } });
 $('replay').addEventListener('click', playReply);
-$('clear').addEventListener('click', () => { if (busy) return; if (currentAudio) currentAudio.pause(); audioUrl = ''; $('replay').hidden = true; history = []; messages.replaceChildren(); addMessage('bot', '新しいお話を始めるのだ。'); });
+$('clear').addEventListener('click', () => { if (busy) return; if (currentAudio) currentAudio.pause(); audioUrl = ''; $('replay').hidden = true; messages.replaceChildren(); addMessage('bot', '新しいお話を始めるのだ。'); });
