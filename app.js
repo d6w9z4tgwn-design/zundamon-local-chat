@@ -16,6 +16,21 @@ function addMessage(role, text) {
   const name = document.createElement('span'); name.className = 'name'; name.textContent = role === 'bot' ? 'ずんだもん' : 'あなた';
   const body = document.createElement('p'); body.textContent = text; bubble.append(name, body); row.append(bubble); messages.append(row); messages.scrollTop = messages.scrollHeight; return body;
 }
+function simpleReply(text) {
+  const rules = [
+    [/おはよう/, 'おはようなのだ！ 今日は何をする予定なのだ？'],
+    [/こんばんは/, 'こんばんはなのだ。今日はどんな一日だったのだ？'],
+    [/おやすみ/, 'おやすみなのだ。ゆっくり休んでほしいのだ。'],
+    [/(疲れた|つかれた|疲れて)/, 'お疲れさまなのだ。少し休んで、無理しないでほしいのだ。'],
+    [/(悲しい|かなしい|つらい|辛い)/, 'それはつらかったのだね。よかったら、もう少し話してほしいのだ。'],
+    [/(ありがとう|ありがと)/, 'どういたしましてなのだ！'],
+    [/(元気|げんき).*(どう|ですか|なの|？|\?)/, 'ぼくは元気なのだ！ あなたは元気なのだ？'],
+    [/(おやつ|お菓子|おかし).*(おすすめ|何|なに)/, 'ずんだ餅はどうなのだ？ 甘くておいしいのだ。'],
+    [/(名前|なまえ).*(何|なに|教えて|おしえて|？|\?)/, 'ぼくの名前はずんだもんなのだ。よろしくなのだ！'],
+    [/^(こんにちは|やっほー|やあ|もしもし)[！!。、 ]*$/, 'こんにちはなのだ！ 今日は何を話すのだ？'],
+  ];
+  return rules.find(([pattern]) => pattern.test(text))?.[1];
+}
 function setBusy(value) { busy = value; $('mic').disabled = value || !Recognition; $('send').disabled = value; }
 async function playReply() {
   if (!audioUrl) return;
@@ -44,10 +59,14 @@ async function sendMessage(text) {
   audioUrl = ''; $('replay').hidden = true; setBusy(true); $('input').value = ''; addMessage('user', text); status('考えています…');
   const reply = addMessage('bot', '');
   try {
-    const response = await fetch('https://www.grexlabs.in/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'auto:free', messages: [system, ...history.slice(-10), { role: 'user', content: text }], temperature: 0.7, max_tokens: 100 }), signal: AbortSignal.timeout(60000) });
-    if (!response.ok) throw new Error(`会話サービスに接続できませんでした (${response.status})`);
-    const result = await response.json();
-    const answer = result.choices?.[0]?.message?.content?.trim(); if (!answer) throw new Error('返答が生成されませんでした。');
+    let answer = simpleReply(text);
+    if (!answer) {
+      const response = await fetch('https://www.grexlabs.in/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'auto:free', messages: [system, ...history.slice(-10), { role: 'user', content: text }], temperature: 0.4, max_tokens: 100 }), signal: AbortSignal.timeout(60000) });
+      if (!response.ok) throw new Error(`会話サービスに接続できませんでした (${response.status})`);
+      const result = await response.json();
+      answer = result.choices?.[0]?.message?.content?.trim();
+      if (!answer) throw new Error('返答が生成されませんでした。');
+    }
     reply.textContent = answer; history.push({ role: 'user', content: text }, { role: 'assistant', content: answer }); messages.scrollTop = messages.scrollHeight;
     status('声を作っています…'); await makeVoice(answer);
   } catch (error) {
