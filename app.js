@@ -495,8 +495,8 @@ async function sendMessage(text) {
   const reply = addMessage('bot', '');
   try {
     const answer = contextualReply(text) || varyReply(text, simpleReply(text)) || 'ごめんなのだ。その話にはまだうまく答えられないのだ。別の言い方でもう一度話してくれる？';
-    if (/(猫|ねこ)/.test(text) && /(飼|迎え)/.test(text)) pendingPetTopic = '猫ちゃん';
-    if (/(犬|いぬ)/.test(text) && /(飼|迎え)/.test(text)) pendingPetTopic = 'わんちゃん';
+    if (/(猫|ねこ)/.test(text) && /(飼|迎え)/.test(text) && !/(ない|ません|なかった)/.test(text)) pendingPetTopic = '猫ちゃん';
+    if (/(犬|いぬ)/.test(text) && /(飼|迎え)/.test(text) && !/(ない|ません|なかった)/.test(text)) pendingPetTopic = 'わんちゃん';
     reply.textContent = answer;
     messages.scrollTop = messages.scrollHeight;
     status('声を作っています…'); await makeVoice(answer);
