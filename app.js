@@ -30,7 +30,7 @@ $('start').addEventListener('click', async () => {
   try {
     if (!navigator.gpu) throw new Error('WebGPU に対応したブラウザが必要です。');
     status('VOICEVOX を確認しています…');
-    const voice = await fetch(`${engineUrl}/version`);
+    const voice = await fetch(`${engineUrl}/version`, { signal: AbortSignal.timeout(8000) });
     if (!voice.ok) throw new Error('VOICEVOX に接続できません。');
     status('会話モデルを準備しています…'); $('progress').hidden = false;
     engine = await webllm.CreateMLCEngine(model, { initProgressCallback: (p) => { $('progress').value = p.progress || 0; status(`会話モデルを準備中 ${Math.round((p.progress || 0) * 100)}%`); } });
