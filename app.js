@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const messages = $('messages');
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-const system = { role: 'system', content: 'あなたはずんだもんです。親しみやすい自然な日本語で短く会話してください。相手の質問に答え、時々語尾に「のだ」を使ってください。読み上げやすい文章で、絵文字や記号は使わないでください。' };
+const system = { role: 'system', content: 'あなたはずんだもんです。親しみやすい自然な日本語で、1〜2文の短い返答をしてください。相手の質問に答え、時々語尾に「のだ」を使ってください。読み上げやすい文章で、絵文字や記号は使わないでください。' };
 let history = [];
 let busy = false;
 let listening = false;
@@ -21,6 +21,9 @@ async function playReply() {
   if (!audioUrl) return;
   if (currentAudio) currentAudio.pause();
   currentAudio = new Audio(audioUrl);
+  currentAudio.onwaiting = () => status('音声の準備を待っています…');
+  currentAudio.onplaying = () => status('再生中です', true);
+  currentAudio.onerror = () => status('音声を再生できませんでした。「返事を再生」でお試しください。');
   try { await currentAudio.play(); status('再生中です', true); currentAudio.onended = () => status('マイクを押すと、お話を聞きます', true); }
   catch { status('「返事を再生」を押すと音声を聞けます'); }
 }
@@ -29,14 +32,11 @@ async function makeVoice(text) {
   const response = await fetch('https://api.tts.quest/v3/voicevox/synthesis', { method: 'POST', body: form, signal: AbortSignal.timeout(30000) });
   const data = await response.json();
   if (!response.ok || !data.success) throw new Error(data.errorMessage || '音声サービスが混み合っています。');
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const stateResponse = await fetch(data.audioStatusUrl, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-    const state = await stateResponse.json();
-    if (state.isAudioError) throw new Error('音声を作れませんでした。');
-    if (state.isAudioReady) { audioUrl = data.mp3DownloadUrl; $('replay').hidden = false; await playReply(); return; }
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-  }
-  throw new Error('音声の準備に時間がかかっています。');
+  if (!data.mp3StreamingUrl) throw new Error('音声を再生できませんでした。');
+  audioUrl = data.mp3StreamingUrl;
+  $('replay').hidden = false;
+  status('音声の準備を待っています…');
+  await playReply();
 }
 async function sendMessage(text) {
   text = text.trim(); if (!text || busy) return;
@@ -44,7 +44,7 @@ async function sendMessage(text) {
   audioUrl = ''; $('replay').hidden = true; setBusy(true); $('input').value = ''; addMessage('user', text); status('考えています…');
   const reply = addMessage('bot', '');
   try {
-    const response = await fetch('https://www.grexlabs.in/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'auto:free', messages: [system, ...history.slice(-10), { role: 'user', content: text }], temperature: 0.7, max_tokens: 180 }), signal: AbortSignal.timeout(60000) });
+    const response = await fetch('https://www.grexlabs.in/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'auto:free', messages: [system, ...history.slice(-10), { role: 'user', content: text }], temperature: 0.7, max_tokens: 100 }), signal: AbortSignal.timeout(60000) });
     if (!response.ok) throw new Error(`会話サービスに接続できませんでした (${response.status})`);
     const result = await response.json();
     const answer = result.choices?.[0]?.message?.content?.trim(); if (!answer) throw new Error('返答が生成されませんでした。');
